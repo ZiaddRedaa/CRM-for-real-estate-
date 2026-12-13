@@ -1,475 +1,183 @@
-
 import { useEffect, useState } from 'react';
-
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
-
-import {
-    getUsers,
-    createUser,
-    updateUserRole,
-    updateUserStatus
-} from '../services/userService';
-
+import { getUsers, createUser, updateUserRole, updateUserStatus } from '../services/userService';
+import { useSession } from '../Utils/permissions';
 import './Users.css';
 
-function getCurrentRole() {
-    try {
-        const savedUser = JSON.parse(
-            localStorage.getItem('user') || '{}'
-        );
-
-        return (
-            savedUser.role ||
-            localStorage.getItem('role') ||
-            ''
-        ).toUpperCase();
-
-    } catch {
-        return (localStorage.getItem('role') || '').toUpperCase();
-    }
-}
+const emptyForm = { name: '', email: '', phone: '', password: '', role: 'AGENT' };
+const roles = { AGENT: 'Agent', MANEGARE: 'Manager', ADMIN: 'Admin' };
+const statuses = { ACTIVE: 'Active', REJECTED: 'Rejected' };
+const pageSize = 10;
 
 function Users() {
-    const [users, setUsers] = useState([]);
-
-    const [loading, setLoading] = useState(true);
+    const { user: currentUser, signOut } = useSession();
+    const [form, setForm] = useState(emptyForm);
+    const [page, setPage] = useState(0);
+    const [revision, setRevision] = useState(0);
+    const [directory, setDirectory] = useState(null);
+    const [loadError, setLoadError] = useState('');
+    const [actionError, setActionError] = useState('');
+    const [message, setMessage] = useState('');
     const [saving, setSaving] = useState(false);
 
-    const [error, setError] = useState('');
-    const [message, setMessage] = useState('');
-
-    const currentRole = getCurrentRole();
-
-    const isAdmin = currentRole === 'ADMIN';
-
-    const isManager = [
-        'MANAGER',
-        'MANEGARE',
-        'SALES_MANAGER'
-    ].includes(currentRole);
-
-    const canAccessUsers = isAdmin || isManager;
-
-    const [formData, setFormData] = useState({
-        name: '',
-        email: '',
-        password: '',
-        role: 'AGENT'
-    });
-
     useEffect(() => {
-        if (canAccessUsers) {
-            loadUsers();
-        } else {
-            setLoading(false);
-        }
-    }, []);
+        const controller = new AbortController();
+        getUsers(page, pageSize, controller.signal)
+            .then(setDirectory)
+            .catch((error) => {
+                if (!controller.signal.aborted) setLoadError(error.message);
+            });
+        return () => controller.abort();
+    }, [page, revision]);
 
-    async function loadUsers() {
-        try {
-            setLoading(true);
-            setError('');
-
-            const data = await getUsers();
-
-            const userList = Array.isArray(data)
-                ? data
-                : data?.content || data?.users || data?.items || [];
-
-            if (isAdmin) {
-                setUsers(userList);
-            } else {
-                setUsers(
-                    userList.filter((user) =>
-                        ['AGENT', 'SALES_AGENT'].includes(
-                            (user.role || '').toUpperCase()
-                        )
-                    )
-                );
-            }
-
-        } catch (err) {
-            setError(err.message || 'Could not load users.');
-        } finally {
-            setLoading(false);
-        }
+    function loadPage(nextPage = page) {
+        setLoadError('');
+        setDirectory(null);
+        setPage(nextPage);
+        setRevision((value) => value + 1);
     }
 
-    function handleChange(e) {
-        const { name, value } = e.target;
-
-        setFormData((previousData) => ({
-            ...previousData,
-            [name]: value
-        }));
+    function handleChange(event) {
+        const { name, value } = event.target;
+        setForm((previous) => ({ ...previous, [name]: value }));
     }
 
-    async function handleAddUser(e) {
-        e.preventDefault();
-
-        setError('');
+    async function handleAddUser(event) {
+        event.preventDefault();
+        setActionError('');
         setMessage('');
-
-        const selectedRole = isAdmin
-            ? formData.role
-            : 'AGENT';
-
-        if (
-            isManager &&
-            selectedRole !== 'AGENT'
-        ) {
-            setError('Managers can only create Agents.');
-            return;
-        }
-
+        setSaving(true);
         try {
-            setSaving(true);
-
-            await createUser({
-                ...formData,
-                role: selectedRole
-            });
-
+            await createUser({ ...form, name: form.name.trim(), email: form.email.trim() });
+            setForm(emptyForm);
             setMessage('User added successfully.');
-
-            setFormData({
-                name: '',
-                email: '',
-                password: '',
-                role: 'AGENT'
-            });
-
-            await loadUsers();
-
-        } catch (err) {
-            setError(err.message || 'Could not add user.');
+            loadPage(directory ? Math.floor(directory.totalElements / pageSize) : page);
+        } catch (error) {
+            setActionError(error.status === 409 ? 'A user with this email already exists.' : error.message);
         } finally {
             setSaving(false);
         }
     }
 
-    async function handleRoleChange(userId, newRole) {
-        if (!isAdmin) return;
-
-        setError('');
+    async function handleAccountChange(user, field, value) {
+        setActionError('');
         setMessage('');
-
+        setSaving(true);
         try {
-            await updateUserRole(userId, newRole);
+            if (field === 'role') {
+                await updateUserRole(user.id, value);
+            } else {
+                await updateUserStatus(user.id, value);
+            }
 
-            setMessage('User role updated successfully.');
+            if (user.id === currentUser.id) {
+                signOut();
+                return;
+            }
 
-            await loadUsers();
-
-        } catch (err) {
-            setError(err.message || 'Could not update user role.');
-        }
-    }
-
-    async function handleStatusChange(userId, newStatus) {
-        if (!isAdmin) return;
-
-        setError('');
-        setMessage('');
-
-        try {
-            await updateUserStatus(userId, newStatus);
-
-            setMessage('User status updated successfully.');
-
-            await loadUsers();
-
-        } catch (err) {
-            setError(err.message || 'Could not update user status.');
+            setMessage('User updated successfully.');
+            loadPage();
+        } catch (error) {
+            setActionError(error.message);
+        } finally {
+            setSaving(false);
         }
     }
 
     return (
-        <>
-            <Navbar />
+        <section className="users-page">
+            <div className="users-container">
+                <div className="users-header">
+                    <h1>User Management</h1>
+                    {directory && <span className="users-count">Total users: {directory.totalElements}</span>}
+                </div>
 
-            <div className="dashboard-layout">
+                {actionError && <p className="users-error" role="alert">{actionError}</p>}
+                {message && <p className="users-success" role="status">{message}</p>}
 
-                <Sidebar />
-
-                <main className="dashboard-content">
-
-                    {!canAccessUsers ? (
-
-                        <div className="users-page">
-                            <div className="users-container">
-                                <h1>Access Denied</h1>
-                                <p>
-                                    You do not have permission to manage users.
-                                </p>
-                            </div>
+                <section className="add-user-card">
+                    <h2>Add New User</h2>
+                    <form onSubmit={handleAddUser}>
+                        <div className="user-form-field">
+                            <label htmlFor="new-user-name">Full Name</label>
+                            <input id="new-user-name" name="name" value={form.name} onChange={handleChange}
+                                minLength={3} maxLength={100} required />
                         </div>
-
-                    ) : (
-
-                        <div className="users-page">
-
-                            <div className="users-container">
-
-                                <div className="users-header">
-
-                                    <div>
-                                        <h1>User Management</h1>
-                                        <p>
-                                            Manage system users, roles and permissions.
-                                        </p>
-                                    </div>
-
-                                    <div className="users-count">
-                                        Total Users: {users.length}
-                                    </div>
-
-                                </div>
-
-                                {error && (
-                                    <p className="users-error">
-                                        {error}
-                                    </p>
-                                )}
-
-                                {message && (
-                                    <p className="users-success">
-                                        {message}
-                                    </p>
-                                )}
-
-                                <div className="add-user-card">
-
-                                    <h2>
-                                        {isAdmin
-                                            ? 'Add New User'
-                                            : 'Add New Agent'}
-                                    </h2>
-
-                                    <form onSubmit={handleAddUser}>
-
-                                        <div className="user-form-field">
-                                            <label>Full Name</label>
-
-                                            <input
-                                                type="text"
-                                                name="name"
-                                                value={formData.name}
-                                                onChange={handleChange}
-                                                placeholder="Enter full name"
-                                                required
-                                            />
-                                        </div>
-
-                                        <div className="user-form-field">
-                                            <label>Email Address</label>
-
-                                            <input
-                                                type="email"
-                                                name="email"
-                                                value={formData.email}
-                                                onChange={handleChange}
-                                                placeholder="Enter email address"
-                                                required
-                                            />
-                                        </div>
-
-                                        <div className="user-form-field">
-                                            <label>Password</label>
-
-                                            <input
-                                                type="password"
-                                                name="password"
-                                                value={formData.password}
-                                                onChange={handleChange}
-                                                placeholder="Enter password"
-                                                required
-                                            />
-                                        </div>
-
-                                        {isAdmin && (
-                                            <div className="user-form-field">
-                                                <label>Role</label>
-
-                                                <select
-                                                    name="role"
-                                                    value={formData.role}
-                                                    onChange={handleChange}
-                                                >
-                                                    <option value="AGENT">
-                                                        Agent
-                                                    </option>
-
-                                                    <option value="MANEGARE">
-                                                        Manager
-                                                    </option>
-
-                                                    <option value="ADMIN">
-                                                        Admin
-                                                    </option>
-                                                </select>
-                                            </div>
-                                        )}
-
-                                        {isManager && (
-                                            <div className="user-form-field">
-                                                <label>Role</label>
-
-                                                <input
-                                                    type="text"
-                                                    value="Agent"
-                                                    disabled
-                                                />
-                                            </div>
-                                        )}
-
-                                        <button
-                                            type="submit"
-                                            disabled={saving}
-                                        >
-                                            {saving
-                                                ? 'Adding...'
-                                                : isAdmin
-                                                    ? 'Add User'
-                                                    : 'Add Agent'}
-                                        </button>
-
-                                    </form>
-
-                                </div>
-
-                                <div className="users-table-card">
-
-                                    <h2>
-                                        {isAdmin
-                                            ? 'All Users'
-                                            : 'Sales Agents'}
-                                    </h2>
-
-                                    {loading ? (
-
-                                        <p className="users-loading">
-                                            Loading users...
-                                        </p>
-
-                                    ) : users.length === 0 ? (
-
-                                        <p className="users-empty">
-                                            No users found.
-                                        </p>
-
-                                    ) : (
-
-                                        <div className="users-table-wrapper">
-
-                                            <table className="users-table">
-
-                                                <thead>
-                                                <tr>
-                                                    <th>Name</th>
-                                                    <th>Email</th>
-                                                    <th>Role</th>
-                                                    <th>Status</th>
-                                                </tr>
-                                                </thead>
-
-                                                <tbody>
-
-                                                {users.map((user) => (
-
-                                                    <tr key={user.id}>
-
-                                                        <td>
-                                                            {user.name || user.fullName}
-                                                        </td>
-
-                                                        <td>
-                                                            {user.email}
-                                                        </td>
-
-                                                        <td>
-                                                            {isAdmin ? (
-
-                                                                <select
-                                                                    value={user.role}
-                                                                    onChange={(e) =>
-                                                                        handleRoleChange(
-                                                                            user.id,
-                                                                            e.target.value
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <option value="AGENT">
-                                                                        Agent
-                                                                    </option>
-
-                                                                    <option value="MANEGARE">
-                                                                        Manager
-                                                                    </option>
-
-                                                                    <option value="ADMIN">
-                                                                        Admin
-                                                                    </option>
-
-                                                                </select>
-
-                                                            ) : (
-                                                                'Agent'
-                                                            )}
-                                                        </td>
-
-                                                        <td>
-                                                            {isAdmin ? (
-
-                                                                <select
-                                                                    value={user.status}
-                                                                    onChange={(e) =>
-                                                                        handleStatusChange(
-                                                                            user.id,
-                                                                            e.target.value
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <option value="ACTIVE">
-                                                                        Active
-                                                                    </option>
-
-                                                                    <option value="REJECTED">
-                                                                        Rejected
-                                                                    </option>
-
-                                                                </select>
-
-                                                            ) : (
-                                                                user.status || 'Not available'
-                                                            )}
-                                                        </td>
-
-                                                    </tr>
-
-                                                ))}
-
-                                                </tbody>
-
-                                            </table>
-
-                                        </div>
-
-                                    )}
-
-                                </div>
-
-                            </div>
-
+                        <div className="user-form-field">
+                            <label htmlFor="new-user-email">Email Address</label>
+                            <input id="new-user-email" type="email" name="email" value={form.email}
+                                onChange={handleChange} maxLength={254} required />
                         </div>
+                        <div className="user-form-field">
+                            <label htmlFor="new-user-phone">Phone Number</label>
+                            <input id="new-user-phone" type="tel" name="phone" value={form.phone} onChange={handleChange}
+                                pattern="01[0125][0-9]{8}" title="Enter an 11-digit Egyptian mobile number" required />
+                        </div>
+                        <div className="user-form-field">
+                            <label htmlFor="new-user-password">Password</label>
+                            <input id="new-user-password" name="password" type="password" autoComplete="new-password"
+                                value={form.password} onChange={handleChange} minLength={8} maxLength={72} required />
+                        </div>
+                        <div className="user-form-field">
+                            <label htmlFor="new-user-role">Role</label>
+                            <select id="new-user-role" name="role" value={form.role} onChange={handleChange}>
+                                {Object.entries(roles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                            </select>
+                        </div>
+                        <button type="submit" disabled={saving}>Add User</button>
+                    </form>
+                </section>
 
+                <section className="users-table-card">
+                    <h2>All Users</h2>
+                    {loadError && (
+                        <div className="users-error" role="alert">
+                            <p>{loadError}</p>
+                            <button type="button" onClick={() => loadPage()}>Try Again</button>
+                        </div>
                     )}
-
-                </main>
-
+                    {!directory && !loadError && <p className="users-loading" role="status">Loading users...</p>}
+                    {directory?.content.length === 0 && <p className="users-empty">No users found.</p>}
+                    {directory?.content.length > 0 && (
+                        <div className="users-table-wrapper">
+                            <table className="users-table">
+                                <thead>
+                                    <tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th></tr>
+                                </thead>
+                                <tbody>
+                                    {directory.content.map((user) => (
+                                        <tr key={user.id}>
+                                            <td>{user.name}</td>
+                                            <td>{user.email}</td>
+                                            <td>{user.phone}</td>
+                                            <td>
+                                                <select aria-label={`Role for ${user.name}`} value={user.role} disabled={saving}
+                                                    onChange={(event) => handleAccountChange(user, 'role', event.target.value)}>
+                                                    {Object.entries(roles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <select aria-label={`Status for ${user.name}`} value={user.status} disabled={saving}
+                                                    onChange={(event) => handleAccountChange(user, 'status', event.target.value)}>
+                                                    {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                                                </select>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                    {directory?.totalPages > 1 && (
+                        <div className="users-pagination">
+                            <button type="button" onClick={() => loadPage(page - 1)} disabled={page === 0}>Previous</button>
+                            <span>Page {page + 1} of {directory.totalPages}</span>
+                            <button type="button" onClick={() => loadPage(page + 1)}
+                                disabled={page + 1 >= directory.totalPages}>Next</button>
+                        </div>
+                    )}
+                </section>
             </div>
-        </>
+        </section>
     );
 }
 

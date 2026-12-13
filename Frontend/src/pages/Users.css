@@ -123,11 +123,6 @@
     width: 100%;
     overflow-x: auto;
 }
-.dashboard-layout {
-    display: flex;
-    min-height: calc(100vh - 75px);
-}
-
 .dashboard-content {
     flex: 1;
     min-width: 0;
@@ -190,6 +185,22 @@
     padding: 13px;
     border-radius: 8px;
     margin-bottom: 20px;
+}
+
+.users-pagination {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.users-pagination button {
+    padding: 8px 12px;
+    border: 1px solid #d5deeb;
+    border-radius: 7px;
+    color: #173d6b;
+    background: white;
 }
 
 

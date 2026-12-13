@@ -2,8 +2,8 @@
 import axiosClient from '../api/axiosClient';
 
 
-export async function getProfile() {
-    const response = await axiosClient.get('/users/me');
+export async function getProfile(signal) {
+    const response = await axiosClient.get('/users/me', { signal });
 
     return response.data;
 }

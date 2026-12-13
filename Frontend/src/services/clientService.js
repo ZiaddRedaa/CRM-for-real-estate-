@@ -2,14 +2,14 @@
 import axiosClient from '../api/axiosClient';
 
 
-export async function getClients() {
-    const response = await axiosClient.get('/clients');
+export async function getClients(signal) {
+    const response = await axiosClient.get('/clients', { signal });
     return response.data;
 }
 
 
-export async function getClientById(clientId) {
-    const response = await axiosClient.get(`/clients/${clientId}`);
+export async function getClientById(clientId, signal) {
+    const response = await axiosClient.get(`/clients/${clientId}`, { signal });
     return response.data;
 }
 

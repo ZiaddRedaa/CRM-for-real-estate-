@@ -2,8 +2,9 @@
 import axiosClient from '../api/axiosClient';
 
 
-export async function getUsers(page = 0, size = 10) {
+export async function getUsers(page = 0, size = 10, signal) {
     const response = await axiosClient.get('/admin/users', {
+        signal,
         params: {
             page,
             size

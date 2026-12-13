@@ -157,18 +157,17 @@
     font-weight: 600;
 }
 
-.deal-status.reserved {
+.deal-status.negotiation {
     background: #fff3dc;
     color: #a36b08;
 }
 
-.deal-status.completed,
-.deal-status.sold {
+.deal-status.closed {
     background: #e5f7ed;
     color: #218653;
 }
 
-.deal-status.cancelled {
+.deal-status.lost {
     background: #fdeaea;
     color: #c34d4d;
 }
@@ -288,7 +287,7 @@
 }
 
 .deal-modal input,
-.deal-modal textarea {
+.deal-modal select {
     width: 100%;
     box-sizing: border-box;
     padding: 12px;
@@ -301,7 +300,7 @@
 }
 
 .deal-modal input:focus,
-.deal-modal textarea:focus {
+.deal-modal select:focus {
     border-color: #2875c7;
 }
 

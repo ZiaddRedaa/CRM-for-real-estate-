@@ -1,21 +1,23 @@
-export const getUserRole = () => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+import { createContext, useContext } from 'react';
 
-    return (
-        user.role ||
-        localStorage.getItem('role') ||
-        ''
-    ).toUpperCase();
-};
+export const SessionContext = createContext(null);
 
-export const isAdmin = () => {
-    return getUserRole() === 'ADMIN';
-};
+export function useSession() {
+    return useContext(SessionContext);
+}
 
-export const isManager = () => {
-    return getUserRole() === 'SALES_MANAGER';
-};
+export function isManager(role) {
+    // Auth sends MANEGARE for existing and newly created managers.
+    return role === 'MANEGARE' || role === 'MANAGER';
+}
 
-export const isAgent = () => {
-    return getUserRole() === 'SALES_AGENT';
-};
+export function canViewClients(role) {
+    return role === 'ADMIN' || isManager(role);
+}
+
+export function getHomePath(role) {
+    if (role === 'ADMIN') return '/admin';
+    if (isManager(role)) return '/clients';
+    if (role === 'AGENT') return '/clients/new';
+    return '/profile';
+}

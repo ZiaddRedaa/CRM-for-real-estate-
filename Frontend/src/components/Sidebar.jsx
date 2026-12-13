@@ -1,41 +1,20 @@
-
 import { NavLink } from 'react-router-dom';
+import { canViewClients, useSession } from '../Utils/permissions';
 import './Sidebar.css';
 
 function Sidebar() {
+    const { user } = useSession();
+
     return (
         <aside className="sidebar">
-
-            <h3 className="sidebar-title">MAIN MENU</h3>
-
-            <nav className="sidebar-menu">
-
-                <NavLink to="/profile" className="sidebar-link">
-                    <span>👤</span>
-                    <span>Profile</span>
-                </NavLink>
-
-                <NavLink to="/users" className="sidebar-link">
-                    <span>👥</span>
-                    <span>Users</span>
-                </NavLink>
-
-                <NavLink to="/clients" className="sidebar-link">
-                    <span>🏠</span>
-                    <span>Clients</span>
-                </NavLink>
-
-                <NavLink to="/properties" className="sidebar-link">
-                    <span>🏢</span>
-                    <span>Properties</span>
-                </NavLink>
-                <NavLink to="/deals" className="sidebar-link">
-                    <span>🤝</span>
-                    <span>Deals</span>
-                </NavLink>
-
+            <nav className="sidebar-menu" aria-label="Main menu">
+                {user.role === 'ADMIN' && <NavLink to="/admin" className="sidebar-link">Users</NavLink>}
+                {canViewClients(user.role) && <NavLink to="/clients" className="sidebar-link" end>Clients</NavLink>}
+                {user.role === 'AGENT' && <NavLink to="/clients/new" className="sidebar-link">Add Client</NavLink>}
+                <NavLink to="/properties" className="sidebar-link">Properties</NavLink>
+                <NavLink to="/deals" className="sidebar-link">Deals</NavLink>
+                <NavLink to="/profile" className="sidebar-link">Profile</NavLink>
             </nav>
-
         </aside>
     );
 }

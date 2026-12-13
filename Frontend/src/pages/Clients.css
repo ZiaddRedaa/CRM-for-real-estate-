@@ -245,12 +245,23 @@
     background: #edf3fc;
     color: #173d6b;
     border: none;
-    width: 35px;
-    height: 35px;
-    border-radius: 50%;
-    font-size: 25px;
+    padding: 8px 12px;
+    border-radius: 7px;
+    font-size: 14px;
     cursor: pointer;
     flex-shrink: 0;
+}
+
+.client-create-form {
+    max-width: 48rem;
+}
+
+.client-info-item dt {
+    font-weight: 600;
+}
+
+.client-info-item dd {
+    overflow-wrap: anywhere;
 }
 
 .modal-close-button:hover {
@@ -451,50 +462,4 @@
     .save-client-button {
         width: 100%;
     }
-}
-
-
-
-.dashboard-layout {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: flex-start !important;
-    width: 100%;
-    min-height: calc(100vh - 82px);
-    gap: 0;
-}
-
-.dashboard-layout .sidebar {
-    width: 250px;
-    min-width: 250px;
-    min-height: calc(100vh - 82px);
-    height: auto;
-    flex-shrink: 0;
-}
-
-.dashboard-layout .dashboard-content {
-    display: block;
-    flex: 1;
-    min-width: 0;
-    width: auto;
-    margin: 0;
-    padding: 0;
-}
-
-.dashboard-content .clients-page {
-    width: 100%;
-    min-height: calc(100vh - 82px);
-    margin: 0;
-    padding: 0 30px 30px;
-}
-
-.clients-container {
-    width: 100%;
-    max-width: 1400px;
-    margin: 0 auto;
-}
-
-.clients-header {
-    margin-top: 0;
-    padding-top: 20px;
 }

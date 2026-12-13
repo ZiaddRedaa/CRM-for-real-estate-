@@ -21,12 +21,6 @@
     gap: 14px;
 }
 
-.navbar-icon {
-    font-size: 43px;
-    color: #1674ed;
-    font-weight: bold;
-}
-
 .navbar-logo h2 {
     font-size: 25px;
     color: white;
@@ -74,10 +68,6 @@
 
     .navbar-logo h2 {
         font-size: 17px;
-    }
-
-    .navbar-icon {
-        font-size: 32px;
     }
 
     .navbar-actions {

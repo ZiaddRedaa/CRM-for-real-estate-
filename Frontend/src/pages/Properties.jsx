@@ -1,8 +1,7 @@
 
 import { useEffect, useState } from 'react';
 
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
+import { isManager, useSession } from '../Utils/permissions';
 
 import {
     getProperties,
@@ -25,17 +24,8 @@ const emptyForm = {
     description: ''
 };
 
-function getCurrentRole() {
-    const savedUser = JSON.parse(localStorage.getItem('user') || '{}');
-
-    return (
-        savedUser.role ||
-        localStorage.getItem('role') ||
-        ''
-    ).toUpperCase();
-}
-
 function Properties() {
+    const { user } = useSession();
     const [properties, setProperties] = useState([]);
 
     const [search, setSearch] = useState('');
@@ -55,15 +45,19 @@ function Properties() {
     const [selectedProperty, setSelectedProperty] = useState(null);
     const [detailsLoading, setDetailsLoading] = useState(false);
 
-    const currentRole = getCurrentRole();
-
-    const canManageProperties =
-        currentRole === 'ADMIN' ||
-        currentRole === 'MANEGARE' ||
-        currentRole === 'MANAGER';
+    const canManageProperties = user.role === 'ADMIN' || isManager(user.role);
 
     useEffect(() => {
-        loadProperties();
+        const controller = new AbortController();
+        getProperties(controller.signal)
+            .then(setProperties)
+            .catch((error) => {
+                if (!controller.signal.aborted) setError(error.message);
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
     }, []);
 
 
@@ -237,7 +231,6 @@ function Properties() {
 
         } catch (err) {
             setError(err.message || 'Could not change property status.');
-            await loadProperties();
         }
     }
 
@@ -279,215 +272,204 @@ function Properties() {
 
     return (
         <>
-            <Navbar />
+            <div className="properties-page">
 
-            <div className="properties-layout">
-                <Sidebar />
+                <div className="properties-container">
 
-                <main className="properties-content">
-                    <div className="properties-page">
+                    {/* Page Header */}
 
-                        <div className="properties-container">
+                    <div className="properties-header">
+                        <div>
+                            <h1>Properties</h1>
+                        </div>
 
-                            {/* Page Header */}
+                        {canManageProperties && (
+                            <button
+                                className="add-property-button"
+                                onClick={openAddForm}
+                            >
+                                + Add New Property
+                            </button>
+                        )}
+                    </div>
 
-                            <div className="properties-header">
-                                <div>
-                                    <h1>Properties</h1>
-                                    <p>Manage and view all your properties.</p>
-                                </div>
-
-                                {canManageProperties && (
-                                    <button
-                                        className="add-property-button"
-                                        onClick={openAddForm}
-                                    >
-                                        + Add New Property
-                                    </button>
-                                )}
-                            </div>
-
-                            {success && (
-                                <p className="properties-success">{success}</p>
-                            )}
+                    {success && (
+                        <p className="properties-success">{success}</p>
+                    )}
 
 
 
-                            {error && (
-                                <div className="properties-error">
-                                    <p>{error}</p>
+                    {error && (
+                        <div className="properties-error">
+                            <p>{error}</p>
 
-                                    <button onClick={loadProperties}>
-                                        Try Again
-                                    </button>
-                                </div>
-                            )}
-
-
-
-                            <div className="properties-filters">
-
-                                <input
-                                    type="text"
-                                    placeholder="Search by title or location..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                />
-
-                                <select
-                                    value={typeFilter}
-                                    onChange={(e) => setTypeFilter(e.target.value)}
-                                >
-                                    <option value="ALL">All Types</option>
-                                    <option value="APARTMENT">Apartment</option>
-                                    <option value="VILLA">Villa</option>
-                                    <option value="COMMERCIAL">Commercial</option>
-                                    <option value="LAND">Land</option>
-                                </select>
-
-                                <select
-                                    value={statusFilter}
-                                    onChange={(e) => setStatusFilter(e.target.value)}
-                                >
-                                    <option value="ALL">All Statuses</option>
-                                    <option value="AVAILABLE">Available</option>
-                                    <option value="RESERVED">Reserved</option>
-                                    <option value="SOLD">Sold</option>
-                                </select>
-
-                            </div>
+                            <button onClick={loadProperties}>
+                                Try Again
+                            </button>
+                        </div>
+                    )}
 
 
 
-                            <div className="properties-table-card">
+                    <div className="properties-filters">
 
-                                <div className="properties-table-header">
-                                    <h2>All Properties</h2>
+                        <input
+                            type="text"
+                            placeholder="Search by title or location..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                        />
 
-                                    <span>
-                                        Total Properties: {filteredProperties.length}
-                                    </span>
-                                </div>
+                        <select
+                            value={typeFilter}
+                            onChange={(e) => setTypeFilter(e.target.value)}
+                        >
+                            <option value="ALL">All Types</option>
+                            <option value="APARTMENT">Apartment</option>
+                            <option value="VILLA">Villa</option>
+                            <option value="COMMERCIAL">Commercial</option>
+                            <option value="LAND">Land</option>
+                        </select>
 
-                                {loading ? (
-                                    <p className="properties-loading">
-                                        Loading properties...
-                                    </p>
-                                ) : (
-                                    <div className="properties-table-wrapper">
+                        <select
+                            value={statusFilter}
+                            onChange={(e) => setStatusFilter(e.target.value)}
+                        >
+                            <option value="ALL">All Statuses</option>
+                            <option value="AVAILABLE">Available</option>
+                            <option value="RESERVED">Reserved</option>
+                            <option value="SOLD">Sold</option>
+                        </select>
 
-                                        <table className="properties-table">
+                    </div>
 
-                                            <thead>
-                                            <tr>
-                                                <th>ID</th>
-                                                <th>Title</th>
-                                                <th>Type</th>
-                                                <th>Price</th>
-                                                <th>Area</th>
-                                                <th>Bedrooms</th>
-                                                <th>Location</th>
-                                                <th>Status</th>
-                                                <th>Actions</th>
-                                            </tr>
-                                            </thead>
 
-                                            <tbody>
-                                            {filteredProperties.length === 0 ? (
-                                                <tr>
-                                                    <td colSpan="9" className="properties-empty">
-                                                        No properties found.
-                                                    </td>
-                                                </tr>
-                                            ) : (
-                                                filteredProperties.map((property) => (
-                                                    <tr key={property.id}>
-                                                        <td>{property.id}</td>
 
-                                                        <td>{property.title}</td>
+                    <div className="properties-table-card">
 
-                                                        <td>{property.type}</td>
+                        <div className="properties-table-header">
+                            <h2>All Properties</h2>
 
-                                                        <td>{formatPrice(property.price)}</td>
+                            <span>
+                                Total Properties: {filteredProperties.length}
+                            </span>
+                        </div>
 
-                                                        <td>{property.area}</td>
+                        {loading ? (
+                            <p className="properties-loading">
+                                Loading properties...
+                            </p>
+                        ) : (
+                            <div className="properties-table-wrapper">
 
-                                                        <td>{property.bedrooms}</td>
+                                <table className="properties-table">
 
-                                                        <td>{property.location}</td>
+                                    <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Title</th>
+                                        <th>Type</th>
+                                        <th>Price</th>
+                                        <th>Area</th>
+                                        <th>Bedrooms</th>
+                                        <th>Location</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                    </thead>
 
-                                                        <td>
-                                                            {canManageProperties ? (
-                                                                <select
-                                                                    className={`property-status-select status-${(property.status || '').toLowerCase()}`}
-                                                                    value={property.status || 'AVAILABLE'}
-                                                                    onChange={(e) =>
-                                                                        handleStatusChange(
-                                                                            property.id,
-                                                                            e.target.value
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <option value="AVAILABLE">Available</option>
-                                                                    <option value="RESERVED">Reserved</option>
-                                                                    <option value="SOLD">Sold</option>
-                                                                </select>
-                                                            ) : (
-                                                                <span>
-                                                                        {property.status || 'AVAILABLE'}
-                                                                    </span>
-                                                            )}
-                                                        </td>
+                                    <tbody>
+                                    {filteredProperties.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="9" className="properties-empty">
+                                                No properties found.
+                                            </td>
+                                        </tr>
+                                    ) : (
+                                        filteredProperties.map((property) => (
+                                            <tr key={property.id}>
+                                                <td>{property.id}</td>
 
-                                                        <td>
-                                                            <div className="property-actions">
+                                                <td>{property.title}</td>
 
+                                                <td>{property.type}</td>
+
+                                                <td>{formatPrice(property.price)}</td>
+
+                                                <td>{property.area}</td>
+
+                                                <td>{property.bedrooms}</td>
+
+                                                <td>{property.location}</td>
+
+                                                <td>
+                                                    {canManageProperties ? (
+                                                        <select
+                                                            className={`property-status-select status-${(property.status || '').toLowerCase()}`}
+                                                            value={property.status || 'AVAILABLE'}
+                                                            onChange={(e) =>
+                                                                handleStatusChange(
+                                                                    property.id,
+                                                                    e.target.value
+                                                                )
+                                                            }
+                                                        >
+                                                            <option value="AVAILABLE">Available</option>
+                                                            <option value="RESERVED">Reserved</option>
+                                                            <option value="SOLD">Sold</option>
+                                                        </select>
+                                                    ) : (
+                                                        <span>
+                                                                {property.status || 'AVAILABLE'}
+                                                            </span>
+                                                    )}
+                                                </td>
+
+                                                <td>
+                                                    <div className="property-actions">
+
+                                                        <button
+                                                            className="property-view-button"
+                                                            onClick={() =>
+                                                                handleViewDetails(property.id)
+                                                            }
+                                                        >
+                                                            View
+                                                        </button>
+
+                                                        {canManageProperties && (
+                                                            <>
                                                                 <button
-                                                                    className="property-view-button"
-                                                                    onClick={() =>
-                                                                        handleViewDetails(property.id)
-                                                                    }
+                                                                    className="property-edit-button"
+                                                                    onClick={() => openEditForm(property)}
                                                                 >
-                                                                    View
+                                                                    Edit
                                                                 </button>
 
-                                                                {canManageProperties && (
-                                                                    <>
-                                                                        <button
-                                                                            className="property-edit-button"
-                                                                            onClick={() => openEditForm(property)}
-                                                                        >
-                                                                            Edit
-                                                                        </button>
+                                                                <button
+                                                                    className="property-delete-button"
+                                                                    onClick={() => handleDelete(property.id)}
+                                                                >
+                                                                    Delete
+                                                                </button>
+                                                            </>
+                                                        )}
 
-                                                                        <button
-                                                                            className="property-delete-button"
-                                                                            onClick={() => handleDelete(property.id)}
-                                                                        >
-                                                                            Delete
-                                                                        </button>
-                                                                    </>
-                                                                )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                    </tbody>
 
-                                                            </div>
-                                                        </td>
-                                                    </tr>
-                                                ))
-                                            )}
-                                            </tbody>
-
-                                        </table>
-                                    </div>
-                                )}
-
+                                </table>
                             </div>
+                        )}
 
-                        </div>
                     </div>
-                </main>
+
+                </div>
             </div>
-
-
 
             {showForm && canManageProperties && (
                 <div
@@ -513,7 +495,7 @@ function Properties() {
                                 onClick={closeForm}
                                 disabled={saving}
                             >
-                                ×
+                                Close
                             </button>
                         </div>
 
@@ -683,7 +665,7 @@ function Properties() {
                                 className="property-modal-close"
                                 onClick={closeDetails}
                             >
-                                ×
+                                Close
                             </button>
                         </div>
 
@@ -695,8 +677,6 @@ function Properties() {
                             <div className="property-details-information">
 
                                 <div className="property-details-title">
-                                    <div className="property-details-icon">⌂</div>
-
                                     <div>
                                         <h3>{selectedProperty.title}</h3>
                                         <span>{selectedProperty.location}</span>

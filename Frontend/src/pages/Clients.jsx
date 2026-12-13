@@ -1,572 +1,219 @@
-
 import { useEffect, useState } from 'react';
-
-import Navbar from '../components/Navbar';
-import Sidebar from '../components/Sidebar';
-
-import {
-    getClients,
-    getClientById,
-    createClient
-} from '../services/clientService';
-
+import { createClient, getClientById, getClients } from '../services/clientService';
 import './Clients.css';
 
-const emptyForm = {
-    name: '',
-    phone: '',
-    propertyType: 'APARTMENT',
-    minBudget: '',
-    maxBudget: '',
-    address: ''
-};
+const emptyForm = { name: '', phone: '', propertyType: 'APARTMENT', minBudget: '', maxBudget: '', address: '' };
+const propertyTypes = { APARTMENT: 'Apartment', VILLA: 'Villa', SHOP: 'Shop' };
+const dealStatuses = { NOT_STARTED: 'Not started', IN_PROGRESS: 'In progress', SUCCEEDED: 'Succeeded', FAILED: 'Failed' };
 
-function Clients() {
-    const [clients, setClients] = useState([]);
-    const [search, setSearch] = useState('');
-
-    const [loading, setLoading] = useState(true);
+function AddClient() {
+    const [form, setForm] = useState(emptyForm);
     const [saving, setSaving] = useState(false);
-
     const [error, setError] = useState('');
-    const [success, setSuccess] = useState('');
+    const [createdId, setCreatedId] = useState(null);
 
-    const [showForm, setShowForm] = useState(false);
-    const [formData, setFormData] = useState(emptyForm);
-
-    const [selectedClient, setSelectedClient] = useState(null);
-    const [detailsLoading, setDetailsLoading] = useState(false);
-    const [detailsError, setDetailsError] = useState('');
-
-
-    useEffect(() => {
-
-        loadClients();
-    }, []);
-
-    async function loadClients() {
-        try {
-            setLoading(true);
-            setError('');
-
-            const data = await getClients();
-
-
-            const clientList = Array.isArray(data)
-                ? data
-                : data?.content || data?.clients || data?.items || [];
-
-            setClients(clientList);
-
-        } catch (err) {
-            setError(
-                err.message || 'Could not load clients. Please try again.'
-            );
-        } finally {
-            setLoading(false);
-        }
+    function handleChange(event) {
+        const { name, value } = event.target;
+        setForm((previous) => ({ ...previous, [name]: value }));
     }
 
-
-    const filteredClients = clients.filter((client) => {
-        const name = (client.name || '').toLowerCase();
-        const phone = String(client.phone || '');
-
-        return (
-            name.includes(search.toLowerCase()) ||
-            phone.includes(search)
-        );
-    });
-
-
-
-    function handleChange(e) {
-        const { name, value } = e.target;
-
-        setFormData((previousData) => ({
-            ...previousData,
-            [name]: value
-        }));
-    }
-
-
-
-    function openForm() {
-        setFormData(emptyForm);
+    async function handleSubmit(event) {
+        event.preventDefault();
         setError('');
-        setSuccess('');
-        setShowForm(true);
-    }
-
-
-    function closeForm() {
-        if (saving) return;
-
-        setShowForm(false);
-        setFormData(emptyForm);
-    }
-
-
-    async function handleSubmit(e) {
-        e.preventDefault();
-
-        setError('');
-        setSuccess('');
-
-        const minBudget = Number(formData.minBudget);
-        const maxBudget = Number(formData.maxBudget);
-
+        setCreatedId(null);
+        const minBudget = Number(form.minBudget);
+        const maxBudget = Number(form.maxBudget);
         if (minBudget > maxBudget) {
             setError('Minimum budget cannot be greater than maximum budget.');
             return;
         }
 
-        const clientData = {
-            name: formData.name.trim(),
-            phone: formData.phone.trim(),
-            propertyType: formData.propertyType,
-            minBudget: minBudget,
-            maxBudget: maxBudget,
-            address: formData.address.trim()
-        };
-
+        setSaving(true);
         try {
-            setSaving(true);
-
-            const createdClient = await createClient(clientData);
-
-
-
-            const newClient =
-                createdClient?.client || createdClient?.data || createdClient;
-
-            if (
-                newClient &&
-                typeof newClient === 'object' &&
-                (newClient.id || newClient.name)
-            ) {
-                setClients((previousClients) => [
-                    newClient,
-                    ...previousClients
-                ]);
-            }
-
-            setShowForm(false);
-            setFormData(emptyForm);
-
-            setSuccess('Client added successfully.');
-
-            // Refresh the list after saving
-            await loadClients();
-
-        } catch (err) {
-            setError(err.message || 'Could not add client.');
+            const { id } = await createClient({
+                ...form,
+                name: form.name.trim(),
+                phone: form.phone.trim(),
+                address: form.address.trim(),
+                minBudget,
+                maxBudget
+            });
+            setCreatedId(id);
+            setForm(emptyForm);
+        } catch (error) {
+            setError(error.message);
         } finally {
             setSaving(false);
         }
     }
 
-
-    async function handleViewDetails(clientId) {
-        setSelectedClient(null);
-        setDetailsError('');
-        setDetailsLoading(true);
-
-        try {
-            const data = await getClientById(clientId);
-
-            const clientDetails =
-                data?.client || data?.data || data;
-
-            setSelectedClient(clientDetails);
-
-        } catch (err) {
-            setDetailsError(
-                err.message || 'Could not load client details.'
-            );
-        } finally {
-            setDetailsLoading(false);
-        }
-    }
-
-
-    function closeDetails() {
-        setSelectedClient(null);
-        setDetailsError('');
-    }
-
     return (
-        <>
-            <Navbar />
-
-            <div className="dashboard-layout">
-                <Sidebar />
-
-                <main className="dashboard-content">
-                    <div className="clients-page">
-
-                        <div className="clients-container">
-
-                            <div className="clients-header">
-                                <div>
-                                    <h1>Clients</h1>
-                                    <p>Manage and view all your clients.</p>
-                                </div>
-
-                                <button
-                                    className="add-client-button"
-                                    onClick={openForm}
-                                >
-                                    + Add New Client
-                                </button>
-                            </div>
-
-
-                            {success && (
-                                <p className="clients-success">{success}</p>
-                            )}
-
-
-                            <div className="clients-search-card">
-                                <input
-                                    type="text"
-                                    placeholder="Search by client name or phone..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                />
-                            </div>
-
-                            {error && (
-                                <div className="clients-error">
-                                    <p>{error}</p>
-
-                                    <button onClick={loadClients}>
-                                        Try Again
-                                    </button>
-                                </div>
-                            )}
-
-
-                            <div className="clients-table-card">
-
-                                <div className="clients-table-header">
-                                    <h2>All Clients</h2>
-
-                                    <span>
-                    Total Clients: {filteredClients.length}
-                  </span>
-                                </div>
-
-                                {loading ? (
-                                    <p className="clients-loading">
-                                        Loading clients...
-                                    </p>
-                                ) : (
-                                    <div className="clients-table-wrapper">
-
-                                        <table className="clients-table">
-
-                                            <thead>
-                                            <tr>
-                                                <th>Client Name</th>
-                                                <th>Phone</th>
-                                                <th>Property Type</th>
-                                                <th>Min Budget</th>
-                                                <th>Max Budget</th>
-                                                <th>Address</th>
-                                                <th>Details</th>
-                                            </tr>
-                                            </thead>
-
-                                            <tbody>
-                                            {filteredClients.length === 0 ? (
-                                                <tr>
-                                                    <td colSpan="7" className="clients-empty">
-                                                        No clients found.
-                                                    </td>
-                                                </tr>
-                                            ) : (
-                                                filteredClients.map((client) => (
-                                                    <tr key={client.id}>
-                                                        <td>{client.name}</td>
-
-                                                        <td>{client.phone}</td>
-
-                                                        <td>{client.propertyType}</td>
-
-                                                        <td>{client.minBudget}</td>
-
-                                                        <td>{client.maxBudget}</td>
-
-                                                        <td>{client.address}</td>
-
-                                                        <td>
-                                                            <button
-                                                                className="client-details-button"
-                                                                onClick={() =>
-                                                                    handleViewDetails(client.id)
-                                                                }
-                                                            >
-                                                                View Details
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                ))
-                                            )}
-                                            </tbody>
-
-                                        </table>
-                                    </div>
-                                )}
-                            </div>
-
+        <section className="clients-page">
+            <div className="clients-container">
+                <header className="clients-header"><h1>Add Client</h1></header>
+                {createdId !== null && <p className="clients-success" role="status">Client saved. Client ID: {createdId}</p>}
+                {error && <p className="clients-error" role="alert">{error}</p>}
+                <form className="clients-table-card client-create-form" onSubmit={handleSubmit}>
+                    <div className="client-form-field">
+                        <label htmlFor="client-name">Full Name</label>
+                        <input id="client-name" name="name" value={form.name} onChange={handleChange} maxLength={100} required />
+                    </div>
+                    <div className="client-form-field">
+                        <label htmlFor="client-phone">Phone Number</label>
+                        <input id="client-phone" name="phone" type="tel" value={form.phone}
+                            onChange={handleChange} maxLength={30} required />
+                    </div>
+                    <div className="client-form-field">
+                        <label htmlFor="client-type">Property Type</label>
+                        <select id="client-type" name="propertyType" value={form.propertyType} onChange={handleChange}>
+                            {Object.entries(propertyTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                    </div>
+                    <div className="client-form-row">
+                        <div className="client-form-field">
+                            <label htmlFor="client-min-budget">Minimum Budget</label>
+                            <input id="client-min-budget" name="minBudget" type="number" min="0" step="0.01"
+                                value={form.minBudget} onChange={handleChange} required />
+                        </div>
+                        <div className="client-form-field">
+                            <label htmlFor="client-max-budget">Maximum Budget</label>
+                            <input id="client-max-budget" name="maxBudget" type="number" min="0" step="0.01"
+                                value={form.maxBudget} onChange={handleChange} required />
                         </div>
                     </div>
-                </main>
+                    <div className="client-form-field">
+                        <label htmlFor="client-address">Address</label>
+                        <textarea id="client-address" name="address" value={form.address} onChange={handleChange}
+                            maxLength={500} required />
+                    </div>
+                    <button className="save-client-button" type="submit" disabled={saving}>
+                        {saving ? 'Saving...' : 'Save Client'}
+                    </button>
+                </form>
             </div>
-
-
-            {showForm && (
-                <div
-                    className="clients-modal-overlay"
-                    onClick={closeForm}
-                >
-                    <div
-                        className="clients-modal"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-
-                        <div className="clients-modal-header">
-                            <div>
-                                <h2>Add New Client</h2>
-                                <p>Enter the client information below.</p>
-                            </div>
-
-                            <button
-                                className="modal-close-button"
-                                onClick={closeForm}
-                                disabled={saving}
-                            >
-                                ×
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleSubmit}>
-
-                            <div className="client-form-field">
-                                <label>Full Name</label>
-
-                                <input
-                                    type="text"
-                                    name="name"
-                                    placeholder="Enter client name"
-                                    value={formData.name}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
-
-                            <div className="client-form-field">
-                                <label>Phone Number</label>
-
-                                <input
-                                    type="tel"
-                                    name="phone"
-                                    placeholder="Enter phone number"
-                                    value={formData.phone}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
-
-                            <div className="client-form-field">
-                                <label>Property Type</label>
-
-                                <select
-                                    name="propertyType"
-                                    value={formData.propertyType}
-                                    onChange={handleChange}
-                                    required
-                                >
-                                    <option value="APARTMENT">Apartment</option>
-                                    <option value="VILLA">Villa</option>
-                                    <option value="SHOP">Shop</option>
-                                </select>
-                            </div>
-
-                            <div className="client-form-row">
-
-                                <div className="client-form-field">
-                                    <label>Minimum Budget</label>
-
-                                    <input
-                                        type="number"
-                                        name="minBudget"
-                                        placeholder="Minimum budget"
-                                        value={formData.minBudget}
-                                        onChange={handleChange}
-                                        min="0"
-                                        step="0.01"
-                                        required
-                                    />
-                                </div>
-
-                                <div className="client-form-field">
-                                    <label>Maximum Budget</label>
-
-                                    <input
-                                        type="number"
-                                        name="maxBudget"
-                                        placeholder="Maximum budget"
-                                        value={formData.maxBudget}
-                                        onChange={handleChange}
-                                        min="0"
-                                        step="0.01"
-                                        required
-                                    />
-                                </div>
-
-                            </div>
-
-                            <div className="client-form-field">
-                                <label>Address</label>
-
-                                <textarea
-                                    name="address"
-                                    placeholder="Enter client address"
-                                    value={formData.address}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
-
-                            {error && (
-                                <p className="clients-error">{error}</p>
-                            )}
-
-                            <div className="client-form-actions">
-
-                                <button
-                                    type="button"
-                                    className="cancel-client-button"
-                                    onClick={closeForm}
-                                    disabled={saving}
-                                >
-                                    Cancel
-                                </button>
-
-                                <button
-                                    type="submit"
-                                    className="save-client-button"
-                                    disabled={saving}
-                                >
-                                    {saving ? 'Saving...' : 'Save Client'}
-                                </button>
-
-                            </div>
-
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            {(detailsLoading || detailsError || selectedClient) && (
-                <div
-                    className="clients-modal-overlay"
-                    onClick={closeDetails}
-                >
-                    <div
-                        className="clients-modal details-modal"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-
-                        <div className="clients-modal-header">
-                            <div>
-                                <h2>Client Details</h2>
-                                <p>Complete information about this client.</p>
-                            </div>
-
-                            <button
-                                className="modal-close-button"
-                                onClick={closeDetails}
-                            >
-                                ×
-                            </button>
-                        </div>
-
-                        {detailsLoading ? (
-                            <p className="clients-loading">
-                                Loading client details...
-                            </p>
-                        ) : detailsError ? (
-                            <p className="clients-error">{detailsError}</p>
-                        ) : selectedClient ? (
-                            <>
-                                <div className="details-client-avatar">
-                                    {(selectedClient.name || 'C')
-                                        .charAt(0)
-                                        .toUpperCase()}
-                                </div>
-
-                                <h3 className="details-client-name">
-                                    {selectedClient.name}
-                                </h3>
-
-                                <div className="client-details-information">
-
-                                    <div className="client-info-item">
-                                        <span>Client ID</span>
-                                        <strong>{selectedClient.id}</strong>
-                                    </div>
-
-                                    <div className="client-info-item">
-                                        <span>Full Name</span>
-                                        <strong>{selectedClient.name || 'Not available'}</strong>
-                                    </div>
-
-                                    <div className="client-info-item">
-                                        <span>Phone Number</span>
-                                        <strong>{selectedClient.phone || 'Not available'}</strong>
-                                    </div>
-
-                                    <div className="client-info-item">
-                                        <span>Property Type</span>
-                                        <strong>
-                                            {selectedClient.propertyType || 'Not available'}
-                                        </strong>
-                                    </div>
-
-                                    <div className="client-info-item">
-                                        <span>Minimum Budget</span>
-                                        <strong>
-                                            {selectedClient.minBudget ?? 'Not available'}
-                                        </strong>
-                                    </div>
-
-                                    <div className="client-info-item">
-                                        <span>Maximum Budget</span>
-                                        <strong>
-                                            {selectedClient.maxBudget ?? 'Not available'}
-                                        </strong>
-                                    </div>
-
-                                    <div className="client-info-item">
-                                        <span>Address</span>
-                                        <strong>
-                                            {selectedClient.address || 'Not available'}
-                                        </strong>
-                                    </div>
-
-                                </div>
-                            </>
-                        ) : null}
-
-                    </div>
-                </div>
-            )}
-
-        </>
+        </section>
     );
 }
 
-export default Clients;
+function ClientDirectory() {
+    const [clients, setClients] = useState(null);
+    const [search, setSearch] = useState('');
+    const [error, setError] = useState('');
+    const [attempt, setAttempt] = useState(0);
+    const [selectedId, setSelectedId] = useState(null);
+    const [details, setDetails] = useState(null);
+    const [detailsError, setDetailsError] = useState('');
+
+    useEffect(() => {
+        const controller = new AbortController();
+        getClients(controller.signal).then(setClients).catch((error) => {
+            if (!controller.signal.aborted) setError(error.message);
+        });
+        return () => controller.abort();
+    }, [attempt]);
+
+    useEffect(() => {
+        if (selectedId === null) return;
+
+        const controller = new AbortController();
+        getClientById(selectedId, controller.signal).then(setDetails).catch((error) => {
+            if (!controller.signal.aborted) setDetailsError(error.message);
+        });
+        return () => controller.abort();
+    }, [selectedId]);
+
+    function selectClient(id) {
+        setDetails(null);
+        setDetailsError('');
+        setSelectedId(id);
+    }
+
+    const term = search.trim().toLowerCase();
+    const filteredClients = clients?.filter((client) =>
+        client.name.toLowerCase().includes(term) || client.phone.includes(term)
+    );
+
+    return (
+        <section className="clients-page">
+            <div className="clients-container">
+                <header className="clients-header"><h1>Clients</h1></header>
+                <div className="clients-search-card">
+                    <input type="search" aria-label="Search clients" placeholder="Search by client name or phone"
+                        value={search} onChange={(event) => setSearch(event.target.value)} />
+                </div>
+                {error && (
+                    <div className="clients-error" role="alert">
+                        <p>{error}</p>
+                        <button type="button" onClick={() => {
+                            setError('');
+                            setAttempt((value) => value + 1);
+                        }}>Try Again</button>
+                    </div>
+                )}
+                {!clients && !error && <p className="clients-loading" role="status">Loading clients...</p>}
+                {filteredClients && (
+                    <div className="clients-table-card clients-table-wrapper">
+                        {filteredClients.length === 0 ? (
+                            <p className="clients-empty">No clients found.</p>
+                        ) : (
+                            <table className="clients-table">
+                                <thead>
+                                    <tr><th>ID</th><th>Name</th><th>Phone</th><th>Property Type</th><th>Min Budget</th>
+                                        <th>Max Budget</th><th>Address</th><th>Deal Status</th><th>Details</th></tr>
+                                </thead>
+                                <tbody>
+                                    {filteredClients.map((client) => (
+                                        <tr key={client.id}>
+                                            <td>{client.id}</td><td>{client.name}</td><td>{client.phone}</td>
+                                            <td>{propertyTypes[client.propertyType]}</td>
+                                            <td>{client.minBudget}</td><td>{client.maxBudget}</td><td>{client.address}</td>
+                                            <td>{dealStatuses[client.dealStatus]}</td>
+                                            <td>
+                                                <button type="button" className="client-details-button" onClick={() => selectClient(client.id)}>
+                                                    View Details
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+                )}
+            </div>
+            {selectedId !== null && (
+                <div className="clients-modal-overlay">
+                    <section className="clients-modal details-modal" role="dialog" aria-modal="true" aria-labelledby="client-details-title">
+                        <header className="clients-modal-header">
+                            <h2 id="client-details-title">Client Details</h2>
+                            <button type="button" className="modal-close-button" onClick={() => selectClient(null)}>Close</button>
+                        </header>
+                        {detailsError && <p className="clients-error" role="alert">{detailsError}</p>}
+                        {!details && !detailsError && <p className="clients-loading" role="status">Loading client details...</p>}
+                        {details && (
+                            <dl className="client-details-information">
+                                {Object.entries({
+                                    ID: details.id,
+                                    Name: details.name,
+                                    Phone: details.phone,
+                                    'Property Type': propertyTypes[details.propertyType],
+                                    'Minimum Budget': details.minBudget,
+                                    'Maximum Budget': details.maxBudget,
+                                    Address: details.address,
+                                    'Deal Status': dealStatuses[details.dealStatus],
+                                    'Created by (Agent ID)': details.createdBy
+                                }).map(([label, value]) => (
+                                    <div key={label} className="client-info-item"><dt>{label}</dt><dd>{value}</dd></div>
+                                ))}
+                            </dl>
+                        )}
+                    </section>
+                </div>
+            )}
+        </section>
+    );
+}
+
+export default function Clients({ createOnly = false }) {
+    return createOnly ? <AddClient /> : <ClientDirectory />;
+}

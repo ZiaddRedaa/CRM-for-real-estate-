@@ -19,7 +19,7 @@ The gateway routes requests by the service names registered in Eureka. Client us
 
 ## Frontend API
 
-Set the frontend base URL to `http://localhost:8080/api` unless you changed `GATEWAY_PORT`. For example, send `POST /auth/login` relative to that base URL. Send the returned access token as `Authorization: Bearer <accessToken>` on authenticated requests.
+The bundled React frontend sends requests to `/api`. Vite forwards them to the gateway using `GATEWAY_PORT` from the repository's `.env` file and defaults to port `8080`. For Postman, send requests directly to `http://localhost:<GATEWAY_PORT>/api`. Send the returned access token as `Authorization: Bearer <accessToken>` on authenticated requests.
 
 | Route relative to the API base | Backend |
 | --- | --- |
@@ -38,3 +38,12 @@ The shared Spring AOP module lives in `backend/src/log`. Docker writes one file 
 The aspect records the method name, outcome, and elapsed time for calls that pass through Spring proxies. It covers controllers, services, application components, and repositories. Private methods, static methods, and calls made by a bean to its own methods bypass the proxy. Log entries contain method metadata only.
 
 For a standalone build, install the shared module from the repository root with `.\backend\src\auth\mvnw.cmd -f backend\pom.xml -pl src/log -am install`. Individual services can set `CRM_LOG_DIR` to change their log directory.
+Press `Ctrl+C` to exit the live log stream. To stop the containers while keeping database data and logs, run:
+
+```powershell
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+

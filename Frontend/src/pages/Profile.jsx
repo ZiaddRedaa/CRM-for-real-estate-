@@ -1,181 +1,66 @@
-
-import { useEffect, useState } from 'react';
-import { getProfile, updateProfile } from '../services/profileService';
+import { useState } from 'react';
+import { isManager, useSession } from '../Utils/permissions';
+import { updateProfile } from '../services/profileService';
 import './Profile.css';
 
 function Profile() {
-    const [profile, setProfile] = useState({
-        name: '',
-        email: '',
-        phone: '',
-        role: ''
-    });
-
-    const [loading, setLoading] = useState(true);
+    const { user, setUser } = useSession();
+    const [name, setName] = useState(user.name);
+    const [phone, setPhone] = useState(user.phone);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
 
-
-    useEffect(() => {
-        loadProfile();
-    }, []);
-
-    async function loadProfile() {
-        try {
-            setError('');
-
-            const data = await getProfile();
-
-            setProfile({
-                name: data.name || '',
-                email: data.email || '',
-                phone: data.phone || '',
-                role: data.role || ''
-            });
-
-        } catch (err) {
-            setError(err.message || 'Could not load profile.');
-        } finally {
-            setLoading(false);
-        }
-    }
-
-
-    function handleChange(e) {
-        const { name, value } = e.target;
-
-        setProfile({
-            ...profile,
-            [name]: value
-        });
-    }
-
-
-    async function handleUpdate(e) {
-        e.preventDefault();
-
+    async function handleUpdate(event) {
+        event.preventDefault();
         setError('');
         setMessage('');
         setSaving(true);
-
         try {
-            const updatedData = await updateProfile({
-                name: profile.name,
-                phone: profile.phone
-            });
-
-            setProfile({
-                ...profile,
-                ...updatedData
-            });
-
+            const updated = await updateProfile({ name: name.trim(), phone });
+            setUser(updated);
+            setName(updated.name);
+            setPhone(updated.phone);
             setMessage('Profile updated successfully.');
-
-        } catch (err) {
-            setError(err.message || 'Could not update profile.');
+        } catch (error) {
+            setError(error.message);
         } finally {
             setSaving(false);
         }
     }
 
-    if (loading) {
-        return (
-            <div className="profile-loading">
-                Loading profile...
-            </div>
-        );
-    }
-
     return (
-        <div className="profile-page">
-
+        <section className="profile-page">
             <div className="profile-card">
-
                 <div className="profile-header">
-
-                    <div className="profile-avatar">
-                        {profile.name
-                            ? profile.name.charAt(0).toUpperCase()
-                            : 'U'}
-                    </div>
-
+                    <div className="profile-avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</div>
                     <h1>My Profile</h1>
-
-                    <p>
-                        Manage your personal information
-                    </p>
-
                 </div>
-
                 <form onSubmit={handleUpdate}>
-
                     <div className="profile-field">
-                        <label>Full Name</label>
-
-                        <input
-                            type="text"
-                            name="name"
-                            value={profile.name}
-                            onChange={handleChange}
-                            placeholder="Enter your full name"
-                            required
-                        />
+                        <label htmlFor="profile-name">Full Name</label>
+                        <input id="profile-name" value={name} onChange={(event) => setName(event.target.value)}
+                            minLength={3} maxLength={100} required />
                     </div>
-
                     <div className="profile-field">
-                        <label>Email Address</label>
-
-                        <input
-                            type="email"
-                            value={profile.email}
-                            disabled
-                        />
+                        <label htmlFor="profile-email">Email Address</label>
+                        <input id="profile-email" type="email" value={user.email} readOnly />
                     </div>
-
                     <div className="profile-field">
-                        <label>Phone Number</label>
-
-                        <input
-                            type="text"
-                            name="phone"
-                            value={profile.phone}
-                            onChange={handleChange}
-                            placeholder="Enter your phone number"
-                        />
+                        <label htmlFor="profile-phone">Phone Number</label>
+                        <input id="profile-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)}
+                            pattern="01[0125][0-9]{8}" required />
                     </div>
-
                     <div className="profile-field">
-                        <label>Role</label>
-
-                        <input
-                            type="text"
-                            value={profile.role}
-                            disabled
-                        />
+                        <label htmlFor="profile-role">Role</label>
+                        <input id="profile-role" value={isManager(user.role) ? 'Manager' : user.role} readOnly />
                     </div>
-
-                    {error && (
-                        <p className="profile-error">
-                            {error}
-                        </p>
-                    )}
-
-                    {message && (
-                        <p className="profile-success">
-                            {message}
-                        </p>
-                    )}
-
-                    <button type="submit" disabled={saving}>
-                        {saving ? 'Saving...' : 'Save Changes'}
-                    </button>
-
+                    {error && <p className="profile-error" role="alert">{error}</p>}
+                    {message && <p className="profile-success" role="status">{message}</p>}
+                    <button type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save Changes'}</button>
                 </form>
-
             </div>
-
-        </div>
+        </section>
     );
 }
 

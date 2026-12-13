@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { loginUser } from '../services/authService';
+import { useSession } from '../Utils/permissions';
 import './Login.css';
 
 function Login() {
-    const navigate = useNavigate();
+    const { signIn } = useSession();
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -18,11 +17,7 @@ function Login() {
         setLoading(true);
 
         try {
-            const result = await loginUser(email, password);
-
-            localStorage.setItem('accessToken', result.accessToken);
-
-            navigate('/profile');
+            await signIn(email, password);
         } catch (err) {
             setError(err.message || 'Login failed. Please try again.');
         } finally {
@@ -109,41 +104,40 @@ function Login() {
 
                     <form onSubmit={handleLogin}>
 
-                        <label>Email Address</label>
+                        <label htmlFor="login-email">Email Address</label>
 
                         <div className="input-wrapper">
-                            <span className="input-icon">✉</span>
-
                             <input
+                                id="login-email"
                                 type="email"
                                 placeholder="Enter your email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
+                                autoComplete="username"
                                 required
                             />
                         </div>
 
-                        <label>Password</label>
+                        <label htmlFor="login-password">Password</label>
 
                         <div className="input-wrapper">
-                            <span className="input-icon">🔒</span>
-
                             <input
+                                id="login-password"
                                 type="password"
                                 placeholder="Enter your password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
+                                autoComplete="current-password"
                                 required
                             />
                         </div>
 
                         {error && (
-                            <p className="error-message">{error}</p>
+                            <p className="error-message" role="alert">{error}</p>
                         )}
 
                         <button type="submit" disabled={loading}>
                             {loading ? 'Signing In...' : 'Sign In'}
-                            <span> → </span>
                         </button>
 
                     </form>

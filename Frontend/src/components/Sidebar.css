@@ -9,14 +9,6 @@
     flex-shrink: 0;
 }
 
-.sidebar-title {
-    color: #b8c9e2;
-    font-size: 13px;
-    letter-spacing: 1px;
-    margin: 0 0 25px 12px;
-    font-weight: bold;
-}
-
 .sidebar-menu {
     display: flex;
     flex-direction: column;
@@ -53,10 +45,6 @@
         padding: 15px;
         border-right: none;
         border-bottom: 1px solid #183b68;
-    }
-
-    .sidebar-title {
-        margin-bottom: 12px;
     }
 
     .sidebar-menu {
