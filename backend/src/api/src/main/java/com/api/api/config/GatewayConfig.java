@@ -28,7 +28,8 @@ class GatewayConfig {
     @Bean
     SecurityFilterChain gatewaySecurity(HttpSecurity http, OpaqueTokenIntrospector auth) throws Exception {
         return http
-            .securityMatcher("/api/properties/**", "/api/deals/**")
+            .securityMatcher("/api/properties/**", "/api/deals/**", "/api/interactions",
+                "/api/clients/{id}/interactions", "/api/appointments", "/api/appointments/upcoming")
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
