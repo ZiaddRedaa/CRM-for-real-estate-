@@ -135,6 +135,18 @@ services:
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=deal_db;encrypt=true;trustServerCertificate=true"
       CLIENT_LOOKUP_TOKEN: ${CLIENT_LOOKUP_TOKEN:?Set CLIENT_LOOKUP_TOKEN in .env}
 
+  interaction:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: interaction
+    depends_on: *backend-dependencies
+    environment:
+      <<: *database
+      SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=interaction_db;encrypt=true;trustServerCertificate=true"
+      CLIENT_LOOKUP_TOKEN: ${CLIENT_LOOKUP_TOKEN:?Set CLIENT_LOOKUP_TOKEN in .env}
+
   gateway:
     build:
       context: .
@@ -157,6 +169,8 @@ services:
       property:
         condition: service_started
       deal:
+        condition: service_started
+      interaction:
         condition: service_started
 
 volumes:

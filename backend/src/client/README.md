@@ -5,7 +5,7 @@
 Use Java 17 and an existing SQL Server database. The default connection uses the local Auth SQL Server login and targets `ClientDB` on `localhost:1433`. The login needs access to `ClientDB`. Override the defaults with `CLIENT_DB_URL`, `CLIENT_DB_USERNAME`, or `CLIENT_DB_PASSWORD` as needed. Run `./mvnw.cmd spring-boot:run` on Windows. The service listens on port `8083` by default.
 
 - In standalone mode, `AUTH_BASE_URL` and `DEAL_BASE_URL` default to `http://localhost:8086` and `http://localhost:8085`. Client validates tokens through Auth's `/api/users/me` and reads deal stages through `/deals`.
-- Set the same `CLIENT_LOOKUP_TOKEN` in Client and Deal for the internal existence check. `HEAD /internal/clients/{id}` returns `204` for an existing client and `404` for a missing one. The shared token is sent in `X-Client-Lookup-Token`.
+- Set the same `CLIENT_LOOKUP_TOKEN` in Client, Deal, and Interaction for the internal existence check. `HEAD /internal/clients/{id}` returns `204` for an existing client and `404` for a missing one. The shared token is sent in `X-Client-Lookup-Token`.
 - Docker Compose registers Client as `client-service` and sets `CLIENT_DISCOVERY_ENABLED=true`, so Client resolves Auth and Deal through Eureka. Set `EUREKA_ENABLED=false` when running Client standalone without a registry.
 
 ## Postman
