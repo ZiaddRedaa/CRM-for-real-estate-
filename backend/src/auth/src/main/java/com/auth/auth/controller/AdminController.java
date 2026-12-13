@@ -22,7 +22,7 @@ import java.util.List;
 @RequestMapping({"/api/admin", "/admin"})
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
-
+   
     private final AdminService service;
 
     public AdminController(AdminService service) {

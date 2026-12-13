@@ -17,7 +17,7 @@ Stage transitions follow Inquiry → Viewing → Negotiation → Contract → Cl
 
 ## Integration contract to align with the team
 
-- Client lookup: `GET /api/clients/{id}` (404 means missing).
+- Client lookup uses `HEAD /internal/clients/{id}` (404 means missing). Set the same `CLIENT_LOOKUP_TOKEN` in Deal and Client.
 - Property lookup: `GET /api/properties/{id}` returns JSON containing `status` (`AVAILABLE`, `RESERVED`, or `SOLD`).
 - Property status update: `PATCH /api/properties/{id}/status` with `{"status":"RESERVED|SOLD|AVAILABLE"}`.
 

@@ -18,9 +18,9 @@ An agent cannot have two scheduled appointments at the same instant; the service
 
 ## Integration contract to align with the team
 
-- Client lookup: `GET /api/clients/{id}` (404 means missing).
+- Client lookup uses `HEAD /internal/clients/{id}` (404 means missing). Set the same `CLIENT_LOOKUP_TOKEN` in Interaction and Client.
 - Property lookup: `GET /api/properties/{id}` (404 means missing).
 
-Confirm these paths and the service names with the Client and Property owners before merging.
+Confirm the property path and service name with the Property owner before merging.
 
 Authentication and role checks are expected at the API Gateway/Auth integration layer.
