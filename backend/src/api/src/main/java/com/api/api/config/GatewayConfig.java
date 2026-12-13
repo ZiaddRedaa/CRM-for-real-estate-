@@ -64,6 +64,13 @@ class GatewayConfig {
     }
 
     @Bean
+    FilterRegistrationBean<GatewayRequestLogFilter> gatewayRequestLogs() {
+        var filter = new FilterRegistrationBean<>(new GatewayRequestLogFilter());
+        filter.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        return filter;
+    }
+
+    @Bean
     FilterRegistrationBean<CorsFilter> gatewayCors(@Value("${gateway.cors-origins}") List<String> origins) {
         var cors = new CorsConfiguration();
         cors.setAllowedOriginPatterns(origins);

@@ -8,14 +8,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-// الـ Service فيه منطق الشغل (الشروط والقواعد).
-// الـ Controller بينادي عليه، وهو بينادي على الـ Repository.
 @Service
 public class PropertyService {
 
     private final PropertyRepository repository;
 
-    // Spring بيبعت الـ repository لوحده (اسمها Dependency Injection)
     public PropertyService(PropertyRepository repository) {
         this.repository = repository;
     }
@@ -25,7 +22,7 @@ public class PropertyService {
     }
 
     public Property getById(Long id) {
-        // لو مفيش عقار بالـ id ده نرجّع خطأ 404
+
         return repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Property not found with id " + id));
@@ -33,8 +30,8 @@ public class PropertyService {
 
     public Property create(Property property) {
         checkData(property);
-        property.setId(null);              // الداتابيز هي اللي بتحدد الـ id
-        property.setStatus("AVAILABLE");   // أي عقار جديد بيبدأ متاح
+        property.setId(null);             
+        property.setStatus("AVAILABLE");   
         return repository.save(property);
     }
 
@@ -48,10 +45,9 @@ public class PropertyService {
         property.setBedrooms(newData.getBedrooms());
         property.setLocation(newData.getLocation());
         property.setDescription(newData.getDescription());
-        return repository.save(property);  // save على id موجود = update
+        return repository.save(property);
     }
 
-    // الـ Deal Service هو اللي هينادي على الـ method دي (RESERVED / SOLD / AVAILABLE)
     public Property changeStatus(Long id, String status) {
         String newStatus = status.toUpperCase();
         if (!newStatus.equals("AVAILABLE") && !newStatus.equals("RESERVED") && !newStatus.equals("SOLD")) {
@@ -60,7 +56,7 @@ public class PropertyService {
         }
 
         Property property = getById(id);
-        // العقار اللي اتباع مينفعش حالته تتغير تاني
+       
         if (property.getStatus().equals("SOLD")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "This property is already SOLD");

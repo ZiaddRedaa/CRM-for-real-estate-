@@ -8,6 +8,8 @@ Run `docker compose up -d --build` from the repository root. Compose prepares `i
 
 For a standalone run, use Java 17+ and Maven. Set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `EUREKA_URL` and `CLIENT_LOOKUP_TOKEN`, then run `mvn spring-boot:run`. The default database URL uses `SQLEXPRESS`.
 
+Install the shared log module as described in the root README before running Maven standalone. For a standalone Docker build, use the repository root as the build context with `docker build -f backend/src/interaction/Dockerfile .`.
+
 ## API
 
 Send an active account's Bearer token with requests through the Gateway.

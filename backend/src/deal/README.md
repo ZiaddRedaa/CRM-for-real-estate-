@@ -5,6 +5,7 @@ Independent Spring Boot/Maven service. This is only the Deal service folder; the
 ## Run
 
 Requires Java 17+, Maven, SQL Server, Eureka, and registered services named `client-service` and `property-service`.
+For a standalone Maven build, install the shared log module as described in the root README. For a standalone Docker build, use the repository root as the build context with `docker build -f backend/src/deal/Dockerfile .`.
 The local URL defaults to the `SQLEXPRESS` instance; override `DB_URL` for another instance or deployment. Set `DB_USERNAME` and `DB_PASSWORD` to your SQL Server login locally (do not commit credentials), plus `SERVER_PORT` and `EUREKA_URL`, then run `mvn spring-boot:run`. SQL Server Browser must be running for named-instance discovery.
 
 ## API

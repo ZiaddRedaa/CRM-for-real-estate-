@@ -1,8 +1,10 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
-COPY pom.xml .
-COPY src ./src
-RUN mvn -B -DskipTests package
+COPY backend/src/log/pom.xml log/pom.xml
+COPY backend/src/log/src/main log/src/main
+COPY backend/src/deal/pom.xml .
+COPY backend/src/deal/src/main src/main
+RUN mvn -B -ntp -f log/pom.xml -DskipTests install && mvn -B -ntp -DskipTests package
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app

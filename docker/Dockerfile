@@ -1,11 +1,11 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
-ARG MODULE
 WORKDIR /build
-COPY backend/src/${MODULE}/pom.xml .
-COPY backend/src/${MODULE}/src/main/ ./src/main/
-RUN --mount=type=cache,target=/root/.m2 mvn -B -DskipTests package
+ENV MAVEN_OPTS="-Xms64m -Xmx512m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
+COPY backend/ .
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -Dmaven.test.skip=true package
 
 FROM eclipse-temurin:17-jre
+ARG MODULE
 WORKDIR /app
-COPY --from=build /build/target/*.jar /app/app.jar
+COPY --from=build /build/src/${MODULE}/target/*.jar /app/app.jar
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

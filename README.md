@@ -5,11 +5,11 @@
 Start Docker Desktop with Linux containers. Copy `.env.example` to `.env` and set `MSSQL_SA_PASSWORD`, `CRM_DB_PASSWORD`, and `CLIENT_LOOKUP_TOKEN`. Use distinct values. Set `AUTH_BOOTSTRAP_ADMIN_ENABLED=true` and fill in the four admin fields to create the first admin in a new database.
 
 ```powershell
-docker compose up -d --build
+docker compose up -d --build --wait --wait-timeout 420
 docker compose ps
 ```
 
-Compose starts SQL Server, Eureka, the gateway, and the five backend services. SQL Server databases and JWT keys persist in Docker volumes. The container databases are separate from any SQL Server already installed on the host. Use `docker compose down` to stop the stack and keep its data.
+Compose starts SQL Server, Eureka, the gateway, and the five backend services. The gateway starts after the backends accept HTTP requests and register as UP in Eureka. SQL Server databases and JWT keys persist in Docker volumes. The container databases are separate from any SQL Server already installed on the host. Use `docker compose down` to stop the stack and keep its data.
 
 ## Service discovery
 
@@ -30,3 +30,11 @@ Set the frontend base URL to `http://localhost:8080/api` unless you changed `GAT
 | `/interactions`, `/clients/{id}/interactions`, `/appointments`, `/appointments/upcoming` | Interaction |
 
 The gateway accepts browser requests from localhost and 127.0.0.1 development origins. Set `FRONTEND_ORIGINS` to a comma-separated list for other origins. The health endpoint is `http://localhost:8080/actuator/health`.
+
+## Method logs
+
+The shared Spring AOP module lives in `backend/src/log`. Docker writes one file per Java service in the repository's `logs/` directory. Auth writes `logs/auth.log`, Interaction writes `logs/interaction-service.log`, the Gateway writes route results to `logs/api-gateway.log`, and Eureka records registrations in `logs/eureka-server.log`.
+
+The aspect records the method name, outcome, and elapsed time for calls that pass through Spring proxies. It covers controllers, services, application components, and repositories. Private methods, static methods, and calls made by a bean to its own methods bypass the proxy. Log entries contain method metadata only.
+
+For a standalone build, install the shared module from the repository root with `.\backend\src\auth\mvnw.cmd -f backend\pom.xml -pl src/log -am install`. Individual services can set `CRM_LOG_DIR` to change their log directory.

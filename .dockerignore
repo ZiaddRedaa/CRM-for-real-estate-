@@ -1,5 +1,7 @@
 .git
 .env
 .env.*
+logs
+**/logs
 **/target
 **/private.pem

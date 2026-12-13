@@ -1,6 +1,10 @@
 name: crm
 
+x-java: &java
+  JAVA_TOOL_OPTIONS: ${CRM_JAVA_OPTS:--Xms32m -Xmx256m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC}
+
 x-registry: &registry
+  <<: *java
   EUREKA_URL: http://eureka:8761/eureka/
   EUREKA_CLIENT_ENABLED: "true"
   EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
@@ -9,12 +13,23 @@ x-database: &database
   <<: *registry
   SPRING_DATASOURCE_USERNAME: crm_app
   SPRING_DATASOURCE_PASSWORD: ${CRM_DB_PASSWORD:?Set CRM_DB_PASSWORD in .env}
+  SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: "4"
+  SPRING_DATASOURCE_HIKARI_MINIMUMIDLE: "1"
 
 x-backend-dependencies: &backend-dependencies
   db-init:
     condition: service_completed_successfully
   eureka:
     condition: service_healthy
+
+x-backend-healthcheck: &backend-healthcheck
+  interval: 5s
+  timeout: 5s
+  retries: 24
+  start_period: 180s
+
+x-log-mount: &log-mount
+  - ./logs:/app/logs
 
 services:
   eureka:
@@ -24,7 +39,9 @@ services:
       args:
         MODULE: eureka
     environment:
+      <<: *java
       EUREKA_HOSTNAME: eureka
+    volumes: *log-mount
     ports:
       - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
     healthcheck:
@@ -78,6 +95,9 @@ services:
       dockerfile: docker/Dockerfile
       args:
         MODULE: auth
+    healthcheck:
+      <<: *backend-healthcheck
+      test: ["CMD-SHELL", "curl -sS --max-time 2 -o /dev/null http://localhost:8086/ && curl -fsS --max-time 2 http://eureka:8761/eureka/apps/AUTH | grep -q '<status>UP</status>'"]
     depends_on:
       <<: *backend-dependencies
       jwt-keys:
@@ -94,6 +114,7 @@ services:
       AUTH_BOOTSTRAP_ADMIN_PASSWORD: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:-}
     volumes:
       - jwt-keys:/keys:ro
+      - ./logs:/app/logs
 
   client:
     build:
@@ -101,7 +122,11 @@ services:
       dockerfile: docker/Dockerfile
       args:
         MODULE: client
+    healthcheck:
+      <<: *backend-healthcheck
+      test: ["CMD-SHELL", "curl -sS --max-time 2 -o /dev/null http://localhost:8083/ && curl -fsS --max-time 2 http://eureka:8761/eureka/apps/CLIENT-SERVICE | grep -q '<status>UP</status>'"]
     depends_on: *backend-dependencies
+    volumes: *log-mount
     environment:
       <<: *database
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=ClientDB;encrypt=true;trustServerCertificate=true"
@@ -116,7 +141,11 @@ services:
       dockerfile: docker/Dockerfile
       args:
         MODULE: property-service
+    healthcheck:
+      <<: *backend-healthcheck
+      test: ["CMD-SHELL", "curl -sS --max-time 2 -o /dev/null http://localhost:8082/ && curl -fsS --max-time 2 http://eureka:8761/eureka/apps/PROPERTY-SERVICE | grep -q '<status>UP</status>'"]
     depends_on: *backend-dependencies
+    volumes: *log-mount
     environment:
       <<: *database
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=property_db;encrypt=true;trustServerCertificate=true"
@@ -129,7 +158,11 @@ services:
       dockerfile: docker/Dockerfile
       args:
         MODULE: deal
+    healthcheck:
+      <<: *backend-healthcheck
+      test: ["CMD-SHELL", "curl -sS --max-time 2 -o /dev/null http://localhost:8085/ && curl -fsS --max-time 2 http://eureka:8761/eureka/apps/DEAL-SERVICE | grep -q '<status>UP</status>'"]
     depends_on: *backend-dependencies
+    volumes: *log-mount
     environment:
       <<: *database
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=deal_db;encrypt=true;trustServerCertificate=true"
@@ -141,7 +174,11 @@ services:
       dockerfile: docker/Dockerfile
       args:
         MODULE: interaction
+    healthcheck:
+      <<: *backend-healthcheck
+      test: ["CMD-SHELL", "curl -sS --max-time 2 -o /dev/null http://localhost:8087/ && curl -fsS --max-time 2 http://eureka:8761/eureka/apps/INTERACTION-SERVICE | grep -q '<status>UP</status>'"]
     depends_on: *backend-dependencies
+    volumes: *log-mount
     environment:
       <<: *database
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=interaction_db;encrypt=true;trustServerCertificate=true"
@@ -155,23 +192,29 @@ services:
         MODULE: api
     environment:
       <<: *registry
+      EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
+      SPRING_CLOUD_LOADBALANCER_CACHE_ENABLED: "false"
       FRONTEND_ORIGINS: "${FRONTEND_ORIGINS:-http://localhost:[*],http://127.0.0.1:[*]}"
       SPRING_HTTP_CLIENTS_READ_TIMEOUT: ${GATEWAY_READ_TIMEOUT:-30s}
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    volumes: *log-mount
+    healthcheck:
+      <<: *backend-healthcheck
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
     depends_on:
       eureka:
         condition: service_healthy
       auth:
-        condition: service_started
+        condition: service_healthy
       client:
-        condition: service_started
+        condition: service_healthy
       property:
-        condition: service_started
+        condition: service_healthy
       deal:
-        condition: service_started
+        condition: service_healthy
       interaction:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   sql-data:

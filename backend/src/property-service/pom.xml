@@ -35,6 +35,11 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>com.log</groupId>
+            <artifactId>log</artifactId>
+            <version>0.0.1-SNAPSHOT</version>
+        </dependency>
         <!-- عشان نعمل REST API -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
