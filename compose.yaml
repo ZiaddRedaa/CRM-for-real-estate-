@@ -1,0 +1,164 @@
+name: crm
+
+x-registry: &registry
+  EUREKA_URL: http://eureka:8761/eureka/
+  EUREKA_CLIENT_ENABLED: "true"
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+
+x-database: &database
+  <<: *registry
+  SPRING_DATASOURCE_USERNAME: crm_app
+  SPRING_DATASOURCE_PASSWORD: ${CRM_DB_PASSWORD:?Set CRM_DB_PASSWORD in .env}
+
+x-backend-dependencies: &backend-dependencies
+  db-init:
+    condition: service_completed_successfully
+  eureka:
+    condition: service_healthy
+
+services:
+  eureka:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: eureka
+    environment:
+      EUREKA_HOSTNAME: eureka
+    ports:
+      - "127.0.0.1:${EUREKA_PORT:-8761}:8761"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 15s
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+    volumes:
+      - sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -l 3 -Q 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      SQLCMDPASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      CRM_DB_PASSWORD: ${CRM_DB_PASSWORD:?Set CRM_DB_PASSWORD in .env}
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        export CRM_DB_PASSWORD="$$(printf '%s' "$$CRM_DB_PASSWORD" | sed "s/'/''/g")"
+        exec /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -C -b -i /init.sql
+    volumes:
+      - ./docker/init.sql:/init.sql:ro
+
+  jwt-keys:
+    image: maven:3.9-eclipse-temurin-17
+    entrypoint: ["java", "/GenerateKeys.java"]
+    volumes:
+      - ./docker/GenerateKeys.java:/GenerateKeys.java:ro
+      - jwt-keys:/keys
+
+  auth:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: auth
+    depends_on:
+      <<: *backend-dependencies
+      jwt-keys:
+        condition: service_completed_successfully
+    environment:
+      <<: *database
+      SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=AuthDB;encrypt=true;trustServerCertificate=true"
+      JWT_PUBLIC_KEY: file:/keys/public.pem
+      JWT_PRIVATE_KEY: file:/keys/private.pem
+      AUTH_BOOTSTRAP_ADMIN_ENABLED: ${AUTH_BOOTSTRAP_ADMIN_ENABLED:-false}
+      AUTH_BOOTSTRAP_ADMIN_NAME: ${AUTH_BOOTSTRAP_ADMIN_NAME:-}
+      AUTH_BOOTSTRAP_ADMIN_EMAIL: ${AUTH_BOOTSTRAP_ADMIN_EMAIL:-}
+      AUTH_BOOTSTRAP_ADMIN_PHONE: ${AUTH_BOOTSTRAP_ADMIN_PHONE:-}
+      AUTH_BOOTSTRAP_ADMIN_PASSWORD: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:-}
+    volumes:
+      - jwt-keys:/keys:ro
+
+  client:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: client
+    depends_on: *backend-dependencies
+    environment:
+      <<: *database
+      SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=ClientDB;encrypt=true;trustServerCertificate=true"
+      CLIENT_DISCOVERY_ENABLED: "true"
+      AUTH_BASE_URL: http://auth
+      DEAL_BASE_URL: http://deal-service
+      CLIENT_LOOKUP_TOKEN: ${CLIENT_LOOKUP_TOKEN:?Set CLIENT_LOOKUP_TOKEN in .env}
+
+  property:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: property-service
+    depends_on: *backend-dependencies
+    environment:
+      <<: *database
+      SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=property_db;encrypt=true;trustServerCertificate=true"
+      SPRING_JPA_SHOW_SQL: "false"
+      PROPERTY_CREATE_DATABASE: "false"
+
+  deal:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: deal
+    depends_on: *backend-dependencies
+    environment:
+      <<: *database
+      SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=deal_db;encrypt=true;trustServerCertificate=true"
+      CLIENT_LOOKUP_TOKEN: ${CLIENT_LOOKUP_TOKEN:?Set CLIENT_LOOKUP_TOKEN in .env}
+
+  gateway:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: api
+    environment:
+      <<: *registry
+      FRONTEND_ORIGINS: "${FRONTEND_ORIGINS:-http://localhost:[*],http://127.0.0.1:[*]}"
+      SPRING_HTTP_CLIENTS_READ_TIMEOUT: ${GATEWAY_READ_TIMEOUT:-30s}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      eureka:
+        condition: service_healthy
+      auth:
+        condition: service_started
+      client:
+        condition: service_started
+      property:
+        condition: service_started
+      deal:
+        condition: service_started
+
+volumes:
+  sql-data:
+  jwt-keys:

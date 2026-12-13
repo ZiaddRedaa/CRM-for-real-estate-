@@ -17,10 +17,12 @@ public class PropertyApplication {
         // وقبل ما يتصل بالداتابيز، فنعمل الداتابيز الأول لو مش موجودة.
         app.addListeners((ApplicationListener<ApplicationEnvironmentPreparedEvent>) event -> {
             Environment env = event.getEnvironment();
-            DatabaseCreator.createIfNotExists(
-                    env.getProperty("spring.datasource.url"),
-                    env.getProperty("spring.datasource.username"),
-                    env.getProperty("spring.datasource.password"));
+            if (env.getProperty("property.create-database", Boolean.class, true)) {
+                DatabaseCreator.createIfNotExists(
+                        env.getProperty("spring.datasource.url"),
+                        env.getProperty("spring.datasource.username"),
+                        env.getProperty("spring.datasource.password"));
+            }
         });
 
         app.run(args);

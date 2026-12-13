@@ -18,9 +18,7 @@ Stage transitions follow Inquiry → Viewing → Negotiation → Contract → Cl
 ## Integration contract to align with the team
 
 - Client lookup uses `HEAD /internal/clients/{id}` (404 means missing). Set the same `CLIENT_LOOKUP_TOKEN` in Deal and Client.
-- Property lookup: `GET /api/properties/{id}` returns JSON containing `status` (`AVAILABLE`, `RESERVED`, or `SOLD`).
-- Property status update: `PATCH /api/properties/{id}/status` with `{"status":"RESERVED|SOLD|AVAILABLE"}`.
-
-Confirm these paths and status names with the Client and Property owners before merging.
+- Property lookup uses `GET /properties/{id}` and returns `status` (`AVAILABLE`, `RESERVED`, or `SOLD`).
+- Property status updates use `PUT /properties/{id}/status/{status}`.
 
 Authentication and role checks are expected at the API Gateway/Auth integration layer.
